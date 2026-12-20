@@ -12,6 +12,7 @@ license = "MIT"
 eframe = { version = "0.33", features = ["wgpu"] }
 # 诊断日志（配合 RUST_LOG 环境变量定位渲染问题）
 env_logger = "0.11"
+log = "0.4"
 
 [profile.release]
 # 优化体积与性能
