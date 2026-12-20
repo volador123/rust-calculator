@@ -421,42 +421,102 @@ impl eframe::App for CalculatorApp {
 }
 
 impl CalculatorApp {
-    /// 键盘输入支持：数字、运算符、回车（=）、退格、Esc（清空）
+    /// 键盘输入支持：数字、运算符（主键盘与小键盘）、回车（=）、退格、Esc（清空）。
+    ///
+    /// 同时处理按键事件与文本事件：
+    /// - 乘号在 egui 的按键枚举里没有对应项，只能通过文本事件到达；
+    /// - 小键盘运算符会产生按键事件，同时也会附带相同内容的文本事件；
+    /// - 中文输入法可能把符号转成全角（＋－×÷＝）。
+    /// 因此用集合去重，保证同一动作一帧内只执行一次。
     fn handle_keyboard(&mut self, ctx: &egui::Context) {
-        let keys: Vec<egui::Key> = ctx.input(|i| {
-            i.events
-                .iter()
-                .filter_map(|e| match e {
-                    egui::Event::Key {
-                        key,
-                        pressed: true,
-                        repeat: false,
-                        ..
-                    } => Some(*key),
-                    _ => None,
-                })
-                .collect()
-        });
+        use std::collections::HashSet;
 
-        for key in keys {
-            match key {
-                egui::Key::Num0 | egui::Key::Insert => self.calc.digit('0'),
-                egui::Key::Num1 => self.calc.digit('1'),
-                egui::Key::Num2 => self.calc.digit('2'),
-                egui::Key::Num3 => self.calc.digit('3'),
-                egui::Key::Num4 => self.calc.digit('4'),
-                egui::Key::Num5 => self.calc.digit('5'),
-                egui::Key::Num6 => self.calc.digit('6'),
-                egui::Key::Num7 => self.calc.digit('7'),
-                egui::Key::Num8 => self.calc.digit('8'),
-                egui::Key::Num9 => self.calc.digit('9'),
-                egui::Key::Plus => self.calc.set_op(Op::Add),
-                egui::Key::Minus => self.calc.set_op(Op::Sub),
-                // 文档：egui 无专门的乘除键，用 X 与 / 不适合 key 枚举，这里省略
-                egui::Key::Enter => self.calc.equals(),
-                egui::Key::Backspace => self.calc.backspace(),
-                egui::Key::Escape => self.calc.clear(),
-                egui::Key::Period => self.calc.dot(),
+        /// 一个逻辑动作（去重单位）
+        #[derive(PartialEq, Eq, Hash, Clone, Copy)]
+        enum Act {
+            Digit(char),
+            Add,
+            Sub,
+            Mul,
+            Div,
+            Equals,
+            Dot,
+            Backspace,
+            Clear,
+            Percent,
+        }
+
+        let events: Vec<egui::Event> = ctx.input(|i| i.events.clone());
+        let mut done: HashSet<Act> = HashSet::new();
+
+        // 同帧内去重执行
+        let mut run = |act: Act, calc: &mut Calc| {
+            if done.insert(act) {
+                match act {
+                    Act::Digit(d) => calc.digit(d),
+                    Act::Add => calc.set_op(Op::Add),
+                    Act::Sub => calc.set_op(Op::Sub),
+                    Act::Mul => calc.set_op(Op::Mul),
+                    Act::Div => calc.set_op(Op::Div),
+                    Act::Equals => calc.equals(),
+                    Act::Dot => calc.dot(),
+                    Act::Backspace => calc.backspace(),
+                    Act::Clear => calc.clear(),
+                    Act::Percent => calc.percent(),
+                }
+            }
+        };
+
+        for ev in events {
+            match ev {
+                egui::Event::Key {
+                    key,
+                    pressed: true,
+                    repeat: false,
+                    ..
+                } => match key {
+                    egui::Key::Num0 => run(Act::Digit('0'), &mut self.calc),
+                    egui::Key::Num1 => run(Act::Digit('1'), &mut self.calc),
+                    egui::Key::Num2 => run(Act::Digit('2'), &mut self.calc),
+                    egui::Key::Num3 => run(Act::Digit('3'), &mut self.calc),
+                    egui::Key::Num4 => run(Act::Digit('4'), &mut self.calc),
+                    egui::Key::Num5 => run(Act::Digit('5'), &mut self.calc),
+                    egui::Key::Num6 => run(Act::Digit('6'), &mut self.calc),
+                    egui::Key::Num7 => run(Act::Digit('7'), &mut self.calc),
+                    egui::Key::Num8 => run(Act::Digit('8'), &mut self.calc),
+                    egui::Key::Num9 => run(Act::Digit('9'), &mut self.calc),
+                    egui::Key::Plus => run(Act::Add, &mut self.calc),
+                    egui::Key::Minus => run(Act::Sub, &mut self.calc),
+                    egui::Key::Slash => run(Act::Div, &mut self.calc),
+                    egui::Key::Equals => run(Act::Equals, &mut self.calc),
+                    egui::Key::Period => run(Act::Dot, &mut self.calc),
+                    egui::Key::Enter => run(Act::Equals, &mut self.calc),
+                    egui::Key::Backspace => run(Act::Backspace, &mut self.calc),
+                    egui::Key::Escape => run(Act::Clear, &mut self.calc),
+                    _ => {}
+                },
+                egui::Event::Text(t) => {
+                    // 全角符号（中文输入法可能转换）
+                    match t.as_str() {
+                        "＋" => run(Act::Add, &mut self.calc),
+                        "－" => run(Act::Sub, &mut self.calc),
+                        _ => {}
+                    }
+                    // 半角与单字符符号；数字由按键事件处理，避免重复输入
+                    if t.chars().count() == 1 {
+                        match t.chars().next().unwrap() {
+                            '+' => run(Act::Add, &mut self.calc),
+                            '-' => run(Act::Sub, &mut self.calc),
+                            '*' | '×' => run(Act::Mul, &mut self.calc),
+                            '/' | '÷' => run(Act::Div, &mut self.calc),
+                            '=' | '＝' => run(Act::Equals, &mut self.calc),
+                            '.' | '。' | '．' => run(Act::Dot, &mut self.calc),
+                            '%' => run(Act::Percent, &mut self.calc),
+                            '0'..='9' => {} // 由按键事件处理
+                            _ => {}
+                        }
+                    }
+                }
                 _ => {}
             }
         }
