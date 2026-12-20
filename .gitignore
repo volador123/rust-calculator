@@ -1,0 +1,11 @@
+// 目标文件（target 目录由 cargo 生成）
+/target
+
+# Rust 构建与工具链产物
+*.pdb
+Cargo.lock.bak
+
+# IDE 配置
+.idea/
+.vscode/
+*.iml
