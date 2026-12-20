@@ -10,6 +10,8 @@ license = "MIT"
 # 启用 wgpu 渲染后端（DirectX 12），替代默认的 OpenGL：
 # 虚拟显示驱动（向日葵 OrayIdd 等）不支持硬件 OpenGL，会导致窗口白屏
 eframe = { version = "0.33", features = ["wgpu"] }
+# 诊断日志（配合 RUST_LOG 环境变量定位渲染问题）
+env_logger = "0.11"
 
 [profile.release]
 # 优化体积与性能
