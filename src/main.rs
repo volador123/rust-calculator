@@ -56,7 +56,7 @@ impl Op {
 }
 
 /// 计算器状态机
-#[derive(Debug, Default)]
+#[derive(Debug)]
 struct Calc {
     /// 当前显示的文本（数字串或“错误”）
     display: String,
@@ -70,6 +70,20 @@ struct Calc {
     last_rhs: Option<f64>,
     /// 是否处于错误状态（如除以零）
     err: bool,
+}
+
+impl Default for Calc {
+    /// 初始显示屏显示 “0”
+    fn default() -> Self {
+        Self {
+            display: "0".to_string(),
+            lhs: None,
+            op: None,
+            fresh: false,
+            last_rhs: None,
+            err: false,
+        }
+    }
 }
 
 /// 把浮点数格式化为干净的字符串（去掉多余的 0 与浮点尾噪）
@@ -284,12 +298,11 @@ impl eframe::App for CalculatorApp {
         self.handle_keyboard(ctx);
 
         egui::CentralPanel::default().show(ctx, |ui| {
-            let w = ui.available_width() - 18.0; // 网格间距补偿
+            let w = ui.available_width() - 24.0; // 显示屏内边距补偿
             let bh = 52.0; // 按钮高度
-            log::debug!("[布局] panel rect={:?} w={:.1}", ui.max_rect(), w);
 
             // ---- 显示屏 ----
-            let screen = egui::Frame::NONE
+            egui::Frame::NONE
                 .fill(ui.visuals().extreme_bg_color)
                 .corner_radius(8.0)
                 .inner_margin(egui::Margin::symmetric(12, 10))
@@ -308,102 +321,101 @@ impl eframe::App for CalculatorApp {
                     }
                     // 主显示行（右对齐、大字号）
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::TOP), |ui| {
-                        let text = egui::RichText::new(&self.calc.display).size(38.0);
-                        let r = ui.label(text);
-                        log::debug!("[布局] 显示屏文字 rect={:?} text={:?}", r.rect, &self.calc.display);
+                        ui.label(egui::RichText::new(&self.calc.display).size(38.0));
                     });
                 });
-            log::debug!("[布局] 显示屏 Frame 后 cursor_y={:.1}", ui.cursor().min.y);
             ui.add_space(10.0);
 
-            // ---- 按钮网格（4 列 × 5 行）----
-            let _ = screen;
-            egui::Grid::new("keypad")
-                .min_col_width(w / 4.0)
-                .spacing([8.0, 8.0])
-                .show(ui, |ui| {
-                    // 第 1 行：C  ±  %  ÷
-                    if Self::btn_secondary(ui, "C", w / 4.0, bh).clicked() {
-                        self.calc.clear();
-                    }
-                    if Self::btn_secondary(ui, "±", w / 4.0, bh).clicked() {
-                        self.calc.negate();
-                    }
-                    if Self::btn_secondary(ui, "%", w / 4.0, bh).clicked() {
-                        self.calc.percent();
-                    }
-                    if Self::btn_accent(ui, "÷", w / 4.0, bh).clicked() {
-                        self.calc.set_op(Op::Div);
-                    }
-                    ui.end_row();
+            // ---- 按钮区（逐行手排，4 列 × 5 行；egui Grid 不支持跨列，
+            // 0 按钮会把整列撑宽，故改用 horizontal 行布局）----
+            let item_sp = ui.spacing().item_spacing.x;
+            let bw = ((ui.available_width() - 3.0 * item_sp) / 4.0).max(40.0);
 
-                    // 第 2 行：7 8 9 ×（fn 指针数组让闭包类型统一）
-                    let keys: [(&str, fn(&mut Calc)); 3] = [
-                        ("7", |c| c.digit('7')),
-                        ("8", |c| c.digit('8')),
-                        ("9", |c| c.digit('9')),
-                    ];
-                    for (label, action) in keys {
-                        if Self::btn(ui, label, w / 4.0, bh).clicked() {
-                            action(&mut self.calc);
-                        }
-                    }
-                    if Self::btn_accent(ui, "×", w / 4.0, bh).clicked() {
-                        self.calc.set_op(Op::Mul);
-                    }
-                    ui.end_row();
+            // 第 1 行：C  ±  %  ÷
+            ui.horizontal(|ui| {
+                if Self::btn_secondary(ui, "C", bw, bh).clicked() {
+                    self.calc.clear();
+                }
+                if Self::btn_secondary(ui, "±", bw, bh).clicked() {
+                    self.calc.negate();
+                }
+                if Self::btn_secondary(ui, "%", bw, bh).clicked() {
+                    self.calc.percent();
+                }
+                if Self::btn_accent(ui, "÷", bw, bh).clicked() {
+                    self.calc.set_op(Op::Div);
+                }
+            });
 
-                    // 第 3 行：4 5 6 −
-                    let keys: [(&str, fn(&mut Calc)); 3] = [
-                        ("4", |c| c.digit('4')),
-                        ("5", |c| c.digit('5')),
-                        ("6", |c| c.digit('6')),
-                    ];
-                    for (label, action) in keys {
-                        if Self::btn(ui, label, w / 4.0, bh).clicked() {
-                            action(&mut self.calc);
-                        }
+            // 第 2 行：7 8 9 ×（fn 指针数组让闭包类型统一）
+            let keys: [(&str, fn(&mut Calc)); 3] = [
+                ("7", |c| c.digit('7')),
+                ("8", |c| c.digit('8')),
+                ("9", |c| c.digit('9')),
+            ];
+            ui.horizontal(|ui| {
+                for (label, action) in keys {
+                    if Self::btn(ui, label, bw, bh).clicked() {
+                        action(&mut self.calc);
                     }
-                    if Self::btn_accent(ui, "−", w / 4.0, bh).clicked() {
-                        self.calc.set_op(Op::Sub);
-                    }
-                    ui.end_row();
+                }
+                if Self::btn_accent(ui, "×", bw, bh).clicked() {
+                    self.calc.set_op(Op::Mul);
+                }
+            });
 
-                    // 第 4 行：1 2 3 +
-                    let keys: [(&str, fn(&mut Calc)); 3] = [
-                        ("1", |c| c.digit('1')),
-                        ("2", |c| c.digit('2')),
-                        ("3", |c| c.digit('3')),
-                    ];
-                    for (label, action) in keys {
-                        if Self::btn(ui, label, w / 4.0, bh).clicked() {
-                            action(&mut self.calc);
-                        }
+            // 第 3 行：4 5 6 −
+            let keys: [(&str, fn(&mut Calc)); 3] = [
+                ("4", |c| c.digit('4')),
+                ("5", |c| c.digit('5')),
+                ("6", |c| c.digit('6')),
+            ];
+            ui.horizontal(|ui| {
+                for (label, action) in keys {
+                    if Self::btn(ui, label, bw, bh).clicked() {
+                        action(&mut self.calc);
                     }
-                    if Self::btn_accent(ui, "+", w / 4.0, bh).clicked() {
-                        self.calc.set_op(Op::Add);
-                    }
-                    ui.end_row();
+                }
+                if Self::btn_accent(ui, "−", bw, bh).clicked() {
+                    self.calc.set_op(Op::Sub);
+                }
+            });
 
-                    // 第 5 行：0（占两列）  .  =
-                    let zero_r = ui.add_sized(
-                        [w / 2.0, bh],
+            // 第 4 行：1 2 3 +
+            let keys: [(&str, fn(&mut Calc)); 3] = [
+                ("1", |c| c.digit('1')),
+                ("2", |c| c.digit('2')),
+                ("3", |c| c.digit('3')),
+            ];
+            ui.horizontal(|ui| {
+                for (label, action) in keys {
+                    if Self::btn(ui, label, bw, bh).clicked() {
+                        action(&mut self.calc);
+                    }
+                }
+                if Self::btn_accent(ui, "+", bw, bh).clicked() {
+                    self.calc.set_op(Op::Add);
+                }
+            });
+
+            // 第 5 行：0（占两列宽）  .  =
+            ui.horizontal(|ui| {
+                if ui
+                    .add_sized(
+                        [bw * 2.0 + item_sp, bh],
                         egui::Button::new(egui::RichText::new("0").size(22.0)),
-                    );
-                    log::debug!("[布局] 0 按钮 rect={:?}", zero_r.rect);
-                    if zero_r.clicked() {
-                        self.calc.digit('0');
-                    }
-                    ui.label(""); // 占位，让 0 按钮视觉上跨两列
-                    if Self::btn(ui, ".", w / 4.0, bh).clicked() {
-                        self.calc.dot();
-                    }
-                    if Self::btn_accent(ui, "=", w / 4.0, bh).clicked() {
-                        self.calc.equals();
-                    }
-                    ui.end_row();
-                });
-            log::debug!("[布局] Grid 后 cursor_y={:.1}", ui.cursor().min.y);
+                    )
+                    .clicked()
+                {
+                    self.calc.digit('0');
+                }
+                if Self::btn(ui, ".", bw, bh).clicked() {
+                    self.calc.dot();
+                }
+                if Self::btn_accent(ui, "=", bw, bh).clicked() {
+                    self.calc.equals();
+                }
+            });
         });
     }
 }
