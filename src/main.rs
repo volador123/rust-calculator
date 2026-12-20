@@ -4,6 +4,9 @@
 use eframe::egui;
 
 fn main() -> eframe::Result<()> {
+    // 初始化日志：RUST_LOG=trace 时输出渲染后端的详细诊断信息
+    env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("info")).init();
+
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_inner_size([340.0, 460.0])
