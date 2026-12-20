@@ -1,0 +1,70 @@
+# 构建 Windows 程序（.exe）的 GitHub Actions 工作流
+# - 推送到 main：编译 Release 并上传构建产物（Artifact）
+# - 推送 v* 标签：额外创建 GitHub Release 并附上 exe
+# - 支持在 Actions 页面手动触发
+
+name: 构建 Windows 程序
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+# 同分支连续推送时取消旧构建，只保留最新一次
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-windows:
+    name: 打包 Windows x64
+    runs-on: windows-latest
+
+    steps:
+      # 1. 检出代码
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      # 2. 安装最新稳定版 Rust 工具链
+      - name: 安装 Rust 工具链
+        uses: dtolnay/rust-toolchain@stable
+
+      # 3. 缓存 cargo 依赖，加速后续构建
+      - name: 缓存依赖
+        uses: Swatinem/rust-cache@v2
+
+      # 4. 跑单元测试（失败则中止打包）
+      - name: 运行单元测试
+        run: cargo test --release
+
+      # 5. Release 编译（产物在 target/release/*.exe）
+      - name: 编译 Release 版本
+        run: cargo build --release
+
+      # 6. 收集构建产物：exe + pdb 调试符号（如有）
+      - name: 整理构建产物
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Path dist | Out-Null
+          Copy-Item target/release/rust-calculator.exe dist/
+          if (Test-Path target/release/rust-calculator.pdb) {
+            Copy-Item target/release/rust-calculator.pdb dist/
+          }
+          Get-ChildItem dist
+
+      # 7. 上传构建产物，供随时下载
+      - name: 上传构建产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: rust-calculator-windows-x64
+          path: dist/
+          if-no-files-found: error
+
+      # 8. 推送 v* 标签时自动创建 Release 并附上 exe
+      - name: 创建 Release 并附上 exe
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*
+          generate_release_notes: true
