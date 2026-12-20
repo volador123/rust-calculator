@@ -252,33 +252,30 @@ struct CalculatorApp {
 }
 
 impl CalculatorApp {
-    /// 普通按钮
-    fn btn(ui: &mut egui::Ui, label: &str, w: f32, h: f32) -> bool {
+    /// 普通按钮（返回 Response 以便记录布局 rect）
+    fn btn(ui: &mut egui::Ui, label: &str, w: f32, h: f32) -> egui::Response {
         ui.add_sized(
             [w, h],
             egui::Button::new(egui::RichText::new(label).size(22.0)),
         )
-        .clicked()
     }
 
     /// 功能键按钮（次要样式）
-    fn btn_secondary(ui: &mut egui::Ui, label: &str, w: f32, h: f32) -> bool {
+    fn btn_secondary(ui: &mut egui::Ui, label: &str, w: f32, h: f32) -> egui::Response {
         ui.add_sized(
             [w, h],
             egui::Button::new(egui::RichText::new(label).size(22.0)),
         )
-        .clicked()
     }
 
     /// 运算符按钮（强调色样式）
-    fn btn_accent(ui: &mut egui::Ui, label: &str, w: f32, h: f32) -> bool {
+    fn btn_accent(ui: &mut egui::Ui, label: &str, w: f32, h: f32) -> egui::Response {
         let accent = ui.visuals().selection.bg_fill;
         let text = ui.visuals().strong_text_color();
         ui.add_sized(
             [w, h],
             egui::Button::new(egui::RichText::new(label).size(22.0).color(text)).fill(accent),
         )
-        .clicked()
     }
 }
 
@@ -289,6 +286,7 @@ impl eframe::App for CalculatorApp {
         egui::CentralPanel::default().show(ctx, |ui| {
             let w = ui.available_width() - 18.0; // 网格间距补偿
             let bh = 52.0; // 按钮高度
+            log::debug!("[布局] panel rect={:?} w={:.1}", ui.max_rect(), w);
 
             // ---- 显示屏 ----
             let screen = egui::Frame::NONE
@@ -309,11 +307,13 @@ impl eframe::App for CalculatorApp {
                         ui.label(egui::RichText::new(" ").small());
                     }
                     // 主显示行（右对齐、大字号）
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::TOP), |ui| {
                         let text = egui::RichText::new(&self.calc.display).size(38.0);
-                        ui.label(text);
+                        let r = ui.label(text);
+                        log::debug!("[布局] 显示屏文字 rect={:?} text={:?}", r.rect, &self.calc.display);
                     });
                 });
+            log::debug!("[布局] 显示屏 Frame 后 cursor_y={:.1}", ui.cursor().min.y);
             ui.add_space(10.0);
 
             // ---- 按钮网格（4 列 × 5 行）----
@@ -323,16 +323,16 @@ impl eframe::App for CalculatorApp {
                 .spacing([8.0, 8.0])
                 .show(ui, |ui| {
                     // 第 1 行：C  ±  %  ÷
-                    if Self::btn_secondary(ui, "C", w / 4.0, bh) {
+                    if Self::btn_secondary(ui, "C", w / 4.0, bh).clicked() {
                         self.calc.clear();
                     }
-                    if Self::btn_secondary(ui, "±", w / 4.0, bh) {
+                    if Self::btn_secondary(ui, "±", w / 4.0, bh).clicked() {
                         self.calc.negate();
                     }
-                    if Self::btn_secondary(ui, "%", w / 4.0, bh) {
+                    if Self::btn_secondary(ui, "%", w / 4.0, bh).clicked() {
                         self.calc.percent();
                     }
-                    if Self::btn_accent(ui, "÷", w / 4.0, bh) {
+                    if Self::btn_accent(ui, "÷", w / 4.0, bh).clicked() {
                         self.calc.set_op(Op::Div);
                     }
                     ui.end_row();
@@ -344,11 +344,11 @@ impl eframe::App for CalculatorApp {
                         ("9", |c| c.digit('9')),
                     ];
                     for (label, action) in keys {
-                        if Self::btn(ui, label, w / 4.0, bh) {
+                        if Self::btn(ui, label, w / 4.0, bh).clicked() {
                             action(&mut self.calc);
                         }
                     }
-                    if Self::btn_accent(ui, "×", w / 4.0, bh) {
+                    if Self::btn_accent(ui, "×", w / 4.0, bh).clicked() {
                         self.calc.set_op(Op::Mul);
                     }
                     ui.end_row();
@@ -360,11 +360,11 @@ impl eframe::App for CalculatorApp {
                         ("6", |c| c.digit('6')),
                     ];
                     for (label, action) in keys {
-                        if Self::btn(ui, label, w / 4.0, bh) {
+                        if Self::btn(ui, label, w / 4.0, bh).clicked() {
                             action(&mut self.calc);
                         }
                     }
-                    if Self::btn_accent(ui, "−", w / 4.0, bh) {
+                    if Self::btn_accent(ui, "−", w / 4.0, bh).clicked() {
                         self.calc.set_op(Op::Sub);
                     }
                     ui.end_row();
@@ -376,34 +376,34 @@ impl eframe::App for CalculatorApp {
                         ("3", |c| c.digit('3')),
                     ];
                     for (label, action) in keys {
-                        if Self::btn(ui, label, w / 4.0, bh) {
+                        if Self::btn(ui, label, w / 4.0, bh).clicked() {
                             action(&mut self.calc);
                         }
                     }
-                    if Self::btn_accent(ui, "+", w / 4.0, bh) {
+                    if Self::btn_accent(ui, "+", w / 4.0, bh).clicked() {
                         self.calc.set_op(Op::Add);
                     }
                     ui.end_row();
 
                     // 第 5 行：0（占两列）  .  =
-                    if ui
-                        .add_sized(
-                            [w / 2.0, bh],
-                            egui::Button::new(egui::RichText::new("0").size(22.0)),
-                        )
-                        .clicked()
-                    {
+                    let zero_r = ui.add_sized(
+                        [w / 2.0, bh],
+                        egui::Button::new(egui::RichText::new("0").size(22.0)),
+                    );
+                    log::debug!("[布局] 0 按钮 rect={:?}", zero_r.rect);
+                    if zero_r.clicked() {
                         self.calc.digit('0');
                     }
                     ui.label(""); // 占位，让 0 按钮视觉上跨两列
-                    if Self::btn(ui, ".", w / 4.0, bh) {
+                    if Self::btn(ui, ".", w / 4.0, bh).clicked() {
                         self.calc.dot();
                     }
-                    if Self::btn_accent(ui, "=", w / 4.0, bh) {
+                    if Self::btn_accent(ui, "=", w / 4.0, bh).clicked() {
                         self.calc.equals();
                     }
                     ui.end_row();
                 });
+            log::debug!("[布局] Grid 后 cursor_y={:.1}", ui.cursor().min.y);
         });
     }
 }
