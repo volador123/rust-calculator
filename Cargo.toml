@@ -1,6 +1,6 @@
 [package]
 name = "rust-calculator"
-version = "0.2.0"
+version = "0.2.1"
 edition = "2021"
 description = "一个用 Rust + egui 编写的简单 GUI 计算器"
 authors = ["mayi-machao"]
@@ -13,6 +13,10 @@ eframe = { version = "0.33", features = ["wgpu"] }
 # 诊断日志（配合 RUST_LOG 环境变量定位渲染问题）
 env_logger = "0.11"
 log = "0.4"
+
+[build-dependencies]
+# exe 资源嵌入（图标 + 版本信息），Explorer/任务栏显示用
+winresource = "0.1"
 
 [profile.release]
 # 优化体积与性能
