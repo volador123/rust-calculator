@@ -148,6 +148,7 @@ fn load_fonts(ctx: &egui::Context) {
     for (path, name) in [
         ("C:\\Windows\\Fonts\\segoeui.ttf", "segoeui"),
         ("C:\\Windows\\Fonts\\msyh.ttc", "msyh"),
+        ("C:\\Windows\\Fonts\\seguisym.ttf", "seguisym"),
     ] {
         if let Ok(data) = std::fs::read(path) {
             fonts
@@ -158,7 +159,7 @@ fn load_fonts(ctx: &egui::Context) {
                 .get_mut(&egui::FontFamily::Proportional)
                 .expect("内置 Proportional 字体族必然存在");
             // 第 0 个排最前（拉丁数字优先用 Segoe UI），后续的紧随其后补中文缺字
-            let pos = loaded.min(1);
+            let pos = loaded;
             fam.insert(pos, name.to_owned());
             loaded += 1;
         }
