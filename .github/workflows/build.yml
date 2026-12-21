@@ -51,7 +51,7 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Path dist | Out-Null
-          Copy-Item target/release/rust-calculator.exe dist/
+          Copy-Item target/release/rust-calculator.exe dist/计算器.exe
           if (Test-Path target/release/rust-calculator.pdb) {
             Copy-Item target/release/rust-calculator.pdb dist/
           }
