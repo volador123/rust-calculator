@@ -3,6 +3,10 @@
 
 use eframe::egui;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
+
+/// Segoe MDL2 Assets 图标字体是否加载成功（决定退格按钮用 Fluent 字形还是文本回退）
+static MDL2_LOADED: AtomicBool = AtomicBool::new(false);
 
 fn main() -> eframe::Result<()> {
     // 初始化日志：RUST_LOG=trace 时输出渲染后端的详细诊断信息
@@ -163,6 +167,16 @@ fn load_fonts(ctx: &egui::Context) {
             fam.insert(pos, name.to_owned());
             loaded += 1;
         }
+    }
+    // Win11 Fluent 图标字体（退格等符号专用族）；缺失时按钮自动回退文本字形
+    if let Ok(data) = std::fs::read("C:\\Windows\\Fonts\\segmdl2.ttf") {
+        fonts
+            .font_data
+            .insert("mdl2".to_owned(), egui::FontData::from_owned(data).into());
+        fonts
+            .families
+            .insert(egui::FontFamily::Name("winline_icons".into()), vec!["mdl2".to_owned()]);
+        MDL2_LOADED.store(true, Ordering::Relaxed);
     }
     if loaded > 0 {
         ctx.set_fonts(fonts);
@@ -626,6 +640,32 @@ impl CalculatorApp {
         r
     }
 
+    /// 退格按钮：优先用 Segoe MDL2 Assets 的 Fluent 退格字形（对齐 Win11 原版观感）
+    fn btn_backspace(ui: &mut egui::Ui, w: f32, h: f32) -> egui::Response {
+        let p = current_palette(ui);
+        let saved = ui.style().visuals.clone();
+        {
+            let v = &mut ui.style_mut().visuals;
+            v.widgets.inactive.bg_fill = p.fn_btn;
+            v.widgets.inactive.weak_bg_fill = p.fn_btn;
+            v.widgets.hovered.bg_fill = p.fn_btn_hover;
+            v.widgets.hovered.weak_bg_fill = p.fn_btn_hover;
+            v.widgets.active.bg_fill = p.fn_btn_active;
+            v.widgets.active.weak_bg_fill = p.fn_btn_active;
+        }
+        let text = if MDL2_LOADED.load(Ordering::Relaxed) {
+            egui::RichText::new("")
+                .size(20.0)
+                .color(p.text)
+                .family(egui::FontFamily::Name("winline_icons".into()))
+        } else {
+            egui::RichText::new("⌫").size(18.0).color(p.text)
+        };
+        let r = ui.add_sized([w, h], egui::Button::new(text));
+        ui.style_mut().visuals = saved;
+        r
+    }
+
     /// 按下等号：结算并把成功产生的算式记入历史
     fn do_equals(&mut self) {
         self.calc.equals();
@@ -770,7 +810,7 @@ impl CalculatorApp {
             if Self::btn_fn(ui, "C", bw, bh).clicked() {
                 self.calc.clear();
             }
-            if Self::btn_fn(ui, "⌫", bw, bh).clicked() {
+            if Self::btn_backspace(ui, bw, bh).clicked() {
                 self.calc.backspace();
             }
             if Self::btn_accent(ui, "÷", bw, bh).clicked() {
