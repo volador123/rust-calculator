@@ -12,16 +12,23 @@ fn main() -> eframe::Result<()> {
     // 初始化日志：RUST_LOG=trace 时输出渲染后端的详细诊断信息
     env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("info")).init();
 
+    // 应用图标（灰色机身 + 青色显示屏 + 蓝色运算键，256x256，运行时嵌入）
+    let make_icon = || egui::IconData {
+        width: 256,
+        height: 256,
+        rgba: include_bytes!("../assets/icon.rgba").to_vec(),
+    };
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
-            .with_inner_size([430.0, 500.0])
-            .with_min_inner_size([360.0, 440.0]),
+            .with_inner_size([430.0, 560.0])
+            .with_min_inner_size([360.0, 470.0])
+            .with_icon(make_icon()),
         // 强制使用 wgpu（DirectX 12）渲染：OpenGL 在有虚拟显示驱动的机器上会白屏
         renderer: eframe::Renderer::Wgpu,
         ..Default::default()
     };
     eframe::run_native(
-        "Rust 计算器",
+        "计算器",
         options,
         Box::new(|cc| {
             load_fonts(&cc.egui_ctx);
@@ -56,41 +63,43 @@ struct Palette {
 
 fn palette(dark: bool) -> Palette {
     if dark {
+        // 深色：暖灰木炭底 + 白按钮 + 橙色等号
         Palette {
-            text: egui::Color32::from_rgb(0xFF, 0xFF, 0xFF),
-            text_weak: egui::Color32::from_rgb(0x9D, 0x9D, 0x9D),
+            text: egui::Color32::from_rgb(0xF2, 0xEC, 0xE6),
+            text_weak: egui::Color32::from_rgb(0xA3, 0x9A, 0x90),
             err_text: egui::Color32::from_rgb(0xFF, 0x99, 0xA4),
-            window: egui::Color32::from_rgb(0x20, 0x20, 0x20),
-            panel: egui::Color32::from_rgb(0x2B, 0x2B, 0x2B),
-            stroke: egui::Color32::from_rgb(0x3D, 0x3D, 0x3D),
-            btn: egui::Color32::from_rgb(0x33, 0x33, 0x33),
-            btn_hover: egui::Color32::from_rgb(0x3D, 0x3D, 0x3D),
-            btn_active: egui::Color32::from_rgb(0x45, 0x45, 0x45),
-            fn_btn: egui::Color32::from_rgb(0x2B, 0x2B, 0x2B),
-            fn_btn_hover: egui::Color32::from_rgb(0x35, 0x35, 0x35),
-            fn_btn_active: egui::Color32::from_rgb(0x3D, 0x3D, 0x3D),
-            accent: egui::Color32::from_rgb(0x00, 0x78, 0xD4),
-            accent_hover: egui::Color32::from_rgb(0x27, 0x87, 0xDC),
-            accent_active: egui::Color32::from_rgb(0x4A, 0x95, 0xE0),
+            window: egui::Color32::from_rgb(0x29, 0x24, 0x21),
+            panel: egui::Color32::from_rgb(0x33, 0x2D, 0x29),
+            stroke: egui::Color32::from_rgb(0x3E, 0x38, 0x33),
+            btn: egui::Color32::from_rgb(0x3A, 0x33, 0x2E),
+            btn_hover: egui::Color32::from_rgb(0x45, 0x3D, 0x37),
+            btn_active: egui::Color32::from_rgb(0x50, 0x47, 0x40),
+            fn_btn: egui::Color32::from_rgb(0x3A, 0x33, 0x2E),
+            fn_btn_hover: egui::Color32::from_rgb(0x45, 0x3D, 0x37),
+            fn_btn_active: egui::Color32::from_rgb(0x50, 0x47, 0x40),
+            accent: egui::Color32::from_rgb(0xE0, 0x82, 0x1F),
+            accent_hover: egui::Color32::from_rgb(0xC9, 0x72, 0x17),
+            accent_active: egui::Color32::from_rgb(0xB4, 0x64, 0x10),
             accent_text: egui::Color32::WHITE,
         }
     } else {
+        // 浅色：Lamina 风格（暖奶油底 + 白色圆角按钮 + 橙色等号）
         Palette {
-            text: egui::Color32::from_rgb(0x1A, 0x1A, 0x1A),
-            text_weak: egui::Color32::from_rgb(0x5D, 0x5D, 0x5D),
+            text: egui::Color32::from_rgb(0x1F, 0x1B, 0x17),
+            text_weak: egui::Color32::from_rgb(0x8B, 0x81, 0x78),
             err_text: egui::Color32::from_rgb(0xC4, 0x2B, 0x1C),
-            window: egui::Color32::from_rgb(0xF3, 0xF3, 0xF3),
-            panel: egui::Color32::from_rgb(0xFF, 0xFF, 0xFF),
-            stroke: egui::Color32::from_rgb(0xE1, 0xE1, 0xE1),
-            btn: egui::Color32::from_rgb(0xFB, 0xFB, 0xFB),
-            btn_hover: egui::Color32::from_rgb(0xF0, 0xF0, 0xF0),
-            btn_active: egui::Color32::from_rgb(0xE5, 0xE5, 0xE5),
-            fn_btn: egui::Color32::from_rgb(0xEE, 0xEE, 0xEE),
-            fn_btn_hover: egui::Color32::from_rgb(0xE2, 0xE2, 0xE2),
-            fn_btn_active: egui::Color32::from_rgb(0xD6, 0xD6, 0xD6),
-            accent: egui::Color32::from_rgb(0x00, 0x78, 0xD4),
-            accent_hover: egui::Color32::from_rgb(0x1A, 0x6C, 0xB8),
-            accent_active: egui::Color32::from_rgb(0x14, 0x5C, 0x9E),
+            window: egui::Color32::from_rgb(0xF6, 0xEF, 0xE8),
+            panel: egui::Color32::from_rgb(0xFB, 0xF5, 0xEF),
+            stroke: egui::Color32::from_rgb(0xEA, 0xE0, 0xD8),
+            btn: egui::Color32::from_rgb(0xFF, 0xFF, 0xFF),
+            btn_hover: egui::Color32::from_rgb(0xF6, 0xF1, 0xEB),
+            btn_active: egui::Color32::from_rgb(0xEF, 0xE8, 0xE0),
+            fn_btn: egui::Color32::from_rgb(0xFF, 0xFF, 0xFF),
+            fn_btn_hover: egui::Color32::from_rgb(0xF6, 0xF1, 0xEB),
+            fn_btn_active: egui::Color32::from_rgb(0xEF, 0xE8, 0xE0),
+            accent: egui::Color32::from_rgb(0xD2, 0x76, 0x1A),
+            accent_hover: egui::Color32::from_rgb(0xC2, 0x6C, 0x12),
+            accent_active: egui::Color32::from_rgb(0xB2, 0x62, 0x0E),
             accent_text: egui::Color32::WHITE,
         }
     }
@@ -124,24 +133,24 @@ fn apply_fluent_style(ctx: &egui::Context) {
         ni.weak_bg_fill = p.panel;
         ni.bg_stroke = egui::Stroke::new(1.0_f32, p.stroke);
         ni.fg_stroke = egui::Stroke::new(1.0_f32, p.text);
-        ni.corner_radius = egui::CornerRadius::same(4);
+        ni.corner_radius = egui::CornerRadius::same(6);
 
         // 三态（常态/悬停/按下）统一 4px 圆角，模拟 Fluent 按钮叠加层
         v.widgets.inactive.bg_fill = p.btn;
         v.widgets.inactive.weak_bg_fill = p.btn;
         v.widgets.inactive.fg_stroke = egui::Stroke::new(1.0_f32, p.text);
-        v.widgets.inactive.corner_radius = egui::CornerRadius::same(4);
+        v.widgets.inactive.corner_radius = egui::CornerRadius::same(10);
         v.widgets.hovered.bg_fill = p.btn_hover;
         v.widgets.hovered.weak_bg_fill = p.btn_hover;
         v.widgets.hovered.fg_stroke = egui::Stroke::new(1.0_f32, p.text);
-        v.widgets.hovered.corner_radius = egui::CornerRadius::same(4);
+        v.widgets.hovered.corner_radius = egui::CornerRadius::same(10);
         v.widgets.active.bg_fill = p.btn_active;
         v.widgets.active.weak_bg_fill = p.btn_active;
         v.widgets.active.fg_stroke = egui::Stroke::new(1.0_f32, p.text);
-        v.widgets.active.corner_radius = egui::CornerRadius::same(4);
+        v.widgets.active.corner_radius = egui::CornerRadius::same(10);
     }
     style.spacing.button_padding = egui::vec2(10.0, 8.0);
-    style.spacing.item_spacing = egui::vec2(6.0, 6.0);
+    style.spacing.item_spacing = egui::vec2(8.0, 8.0);
     ctx.set_style(style);
 }
 
@@ -216,13 +225,13 @@ fn group_digits(s: &str) -> String {
 fn display_font_size(s: &str) -> f32 {
     let n = s.chars().count();
     if n <= 9 {
-        40.0
+        48.0
     } else if n <= 12 {
-        32.0
+        38.0
     } else if n <= 15 {
-        26.0
+        30.0
     } else {
-        21.0
+        24.0
     }
 }
 
@@ -235,6 +244,7 @@ enum Op {
     Sub,
     Mul,
     Div,
+    Pow,
 }
 
 impl Op {
@@ -245,6 +255,7 @@ impl Op {
             Op::Sub => a - b,
             Op::Mul => a * b,
             Op::Div => a / b,
+            Op::Pow => a.powf(b),
         }
     }
 
@@ -255,6 +266,7 @@ impl Op {
             Op::Sub => "−",
             Op::Mul => "×",
             Op::Div => "÷",
+            Op::Pow => "^",
         }
     }
 }
@@ -602,24 +614,6 @@ impl CalculatorApp {
         r
     }
 
-    /// 功能键按钮（次要样式）
-    fn btn_fn(ui: &mut egui::Ui, label: &str, w: f32, h: f32) -> egui::Response {
-        let p = current_palette(ui);
-        let saved = ui.style().visuals.clone();
-        {
-            let v = &mut ui.style_mut().visuals;
-            v.widgets.inactive.bg_fill = p.fn_btn;
-            v.widgets.inactive.weak_bg_fill = p.fn_btn;
-            v.widgets.hovered.bg_fill = p.fn_btn_hover;
-            v.widgets.hovered.weak_bg_fill = p.fn_btn_hover;
-            v.widgets.active.bg_fill = p.fn_btn_active;
-            v.widgets.active.weak_bg_fill = p.fn_btn_active;
-        }
-        let text = egui::RichText::new(label).size(18.0).color(p.text);
-        let r = ui.add_sized([w, h], egui::Button::new(text));
-        ui.style_mut().visuals = saved;
-        r
-    }
 
     /// 运算符按钮（强调色样式）
     fn btn_accent(ui: &mut egui::Ui, label: &str, w: f32, h: f32) -> egui::Response {
@@ -753,35 +747,30 @@ impl eframe::App for CalculatorApp {
             });
             ui.add_space(6.0);
 
-            // ---- 显示屏 ----
-            egui::Frame::NONE
-                .fill(p.panel)
-                .corner_radius(4.0)
-                .inner_margin(egui::Margin::symmetric(12, 10))
-                .show(ui, |ui| {
-                    ui.set_min_width(ui.available_width());
-                    // 待结算表达式（右对齐、加大字号，对齐 Win11 观感）
-                    if let Some(expr) = self.calc.pending_expr() {
-                        ui.with_layout(egui::Layout::right_to_left(egui::Align::TOP), |ui| {
-                            ui.label(egui::RichText::new(expr).size(17.0).color(p.text_weak));
-                        });
-                    } else {
-                        ui.label(egui::RichText::new(" ").size(17.0));
-                    }
-                    // 主显示行（右对齐；千位分隔；长数字自动缩字号；错误态红色）
-                    let shown = group_digits(&self.calc.display);
-                    let fsize = display_font_size(&self.calc.display);
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::TOP), |ui| {
-                        let mut text = egui::RichText::new(shown).size(fsize);
-                        text = if self.calc.err {
-                            text.color(p.err_text)
-                        } else {
-                            text.color(p.text)
-                        };
-                        ui.label(text);
-                    });
+            ui.add_space(12.0);
+
+            // ---- 显示区（无面板，数字直接落在背景上，对齐 Lamina 风格）----
+            // 待结算表达式（右对齐、小一号）
+            if let Some(expr) = self.calc.pending_expr() {
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::TOP), |ui| {
+                    ui.label(egui::RichText::new(expr).size(17.0).color(p.text_weak));
                 });
-            ui.add_space(10.0);
+            } else {
+                ui.label(egui::RichText::new(" ").size(17.0));
+            }
+            // 主显示行（右对齐；千位分隔；长数字自动缩字号；错误态红色）
+            let shown = group_digits(&self.calc.display);
+            let fsize = display_font_size(&self.calc.display);
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::TOP), |ui| {
+                let mut text = egui::RichText::new(shown).size(fsize);
+                text = if self.calc.err {
+                    text.color(p.err_text)
+                } else {
+                    text.color(p.text)
+                };
+                ui.label(text);
+            });
+            ui.add_space(14.0);
 
             self.show_keypad(ui);
         });
@@ -794,35 +783,46 @@ impl CalculatorApp {
     /// 沿用逐行手排（egui Grid 不支持跨列，0 按钮会把整列撑宽）。
     fn show_keypad(&mut self, ui: &mut egui::Ui) {
         let item_sp = ui.spacing().item_spacing.x;
-        let bw = ((ui.available_width() - 4.0 * item_sp) / 5.0).max(40.0);
+        // 4 列 × 6 行（对齐 Lamina 键位）
+        let bw = ((ui.available_width() - 3.0 * item_sp) / 4.0).max(40.0);
         // 按钮高度自适应：填满键区剩余高度，消除底部空白
-        let gaps_y = 4.0 * ui.spacing().item_spacing.y;
-        let bh = ((ui.available_height() - gaps_y) / 5.0).clamp(40.0, 80.0);
+        let gaps_y = 5.0 * ui.spacing().item_spacing.y;
+        let bh = ((ui.available_height() - gaps_y) / 6.0).clamp(36.0, 76.0);
 
-        // 第 1 行：%  CE  C  ⌫  ÷
+        // 第 1 行：%  CE  C  ⌫
         ui.horizontal(|ui| {
-            if Self::btn_fn(ui, "%", bw, bh).clicked() {
+            if Self::btn(ui, "%", bw, bh).clicked() {
                 self.calc.percent();
             }
-            if Self::btn_fn(ui, "CE", bw, bh).clicked() {
+            if Self::btn(ui, "CE", bw, bh).clicked() {
                 self.calc.clear_entry();
             }
-            if Self::btn_fn(ui, "C", bw, bh).clicked() {
+            if Self::btn(ui, "C", bw, bh).clicked() {
                 self.calc.clear();
             }
             if Self::btn_backspace(ui, bw, bh).clicked() {
                 self.calc.backspace();
             }
-            if Self::btn_accent(ui, "÷", bw, bh).clicked() {
+        });
+
+        // 第 2 行：x²  ∛x  √x  ÷
+        ui.horizontal(|ui| {
+            if Self::btn(ui, "x²", bw, bh).clicked() {
+                self.calc.apply_unary(|v| v * v);
+            }
+            if Self::btn(ui, "∛x", bw, bh).clicked() {
+                self.calc.apply_unary(f64::cbrt);
+            }
+            if Self::btn(ui, "√x", bw, bh).clicked() {
+                self.calc.apply_unary(f64::sqrt);
+            }
+            if Self::btn(ui, "÷", bw, bh).clicked() {
                 self.calc.set_op(Op::Div);
             }
         });
 
-        // 第 2 行：x²  7  8  9  ×
+        // 第 3 行：7  8  9  ×
         ui.horizontal(|ui| {
-            if Self::btn_fn(ui, "x²", bw, bh).clicked() {
-                self.calc.apply_unary(|v| v * v);
-            }
             if Self::btn(ui, "7", bw, bh).clicked() {
                 self.calc.digit('7');
             }
@@ -832,16 +832,13 @@ impl CalculatorApp {
             if Self::btn(ui, "9", bw, bh).clicked() {
                 self.calc.digit('9');
             }
-            if Self::btn_accent(ui, "×", bw, bh).clicked() {
+            if Self::btn(ui, "×", bw, bh).clicked() {
                 self.calc.set_op(Op::Mul);
             }
         });
 
-        // 第 3 行：√  4  5  6  −
+        // 第 4 行：4  5  6  −
         ui.horizontal(|ui| {
-            if Self::btn_fn(ui, "√", bw, bh).clicked() {
-                self.calc.apply_unary(f64::sqrt);
-            }
             if Self::btn(ui, "4", bw, bh).clicked() {
                 self.calc.digit('4');
             }
@@ -851,16 +848,13 @@ impl CalculatorApp {
             if Self::btn(ui, "6", bw, bh).clicked() {
                 self.calc.digit('6');
             }
-            if Self::btn_accent(ui, "−", bw, bh).clicked() {
+            if Self::btn(ui, "−", bw, bh).clicked() {
                 self.calc.set_op(Op::Sub);
             }
         });
 
-        // 第 4 行：1/x  1  2  3  +
+        // 第 5 行：1  2  3  +
         ui.horizontal(|ui| {
-            if Self::btn_fn(ui, "1/x", bw, bh).clicked() {
-                self.calc.apply_unary(|v| 1.0 / v);
-            }
             if Self::btn(ui, "1", bw, bh).clicked() {
                 self.calc.digit('1');
             }
@@ -870,17 +864,17 @@ impl CalculatorApp {
             if Self::btn(ui, "3", bw, bh).clicked() {
                 self.calc.digit('3');
             }
-            if Self::btn_accent(ui, "+", bw, bh).clicked() {
+            if Self::btn(ui, "+", bw, bh).clicked() {
                 self.calc.set_op(Op::Add);
             }
         });
 
-        // 第 5 行：±  0（双宽）  .  =
+        // 第 6 行：x^y  0  .  =
         ui.horizontal(|ui| {
-            if Self::btn_fn(ui, "±", bw, bh).clicked() {
-                self.calc.negate();
+            if Self::btn(ui, "x^y", bw, bh).clicked() {
+                self.calc.set_op(Op::Pow);
             }
-            if Self::btn(ui, "0", bw * 2.0 + item_sp, bh).clicked() {
+            if Self::btn(ui, "0", bw, bh).clicked() {
                 self.calc.digit('0');
             }
             if Self::btn(ui, ".", bw, bh).clicked() {
@@ -961,6 +955,7 @@ impl CalculatorApp {
             Backspace,
             Clear,
             ClearEntry,
+            Negate,
             Percent,
             Sqrt,
             Square,
@@ -990,6 +985,7 @@ impl CalculatorApp {
                     Act::Backspace => app.calc.backspace(),
                     Act::Clear => app.calc.clear(),
                     Act::ClearEntry => app.calc.clear_entry(),
+                    Act::Negate => app.calc.negate(),
                     Act::Percent => app.calc.percent(),
                     Act::Sqrt => app.calc.apply_unary(f64::sqrt),
                     Act::Square => app.calc.apply_unary(|v| v * v),
@@ -1025,6 +1021,7 @@ impl CalculatorApp {
                     egui::Key::Backspace => run(Act::Backspace, self),
                     egui::Key::Escape => run(Act::Clear, self),
                     egui::Key::Delete => run(Act::ClearEntry, self),
+                    egui::Key::F9 => run(Act::Negate, self),
                     _ => {}
                 },
                 egui::Event::Text(t) => {
@@ -1254,9 +1251,28 @@ mod tests {
 
     #[test]
     fn test_display_font_size() {
-        assert_eq!(display_font_size("123456789"), 40.0);
-        assert_eq!(display_font_size("123456789012"), 32.0);
-        assert_eq!(display_font_size("123456789012345"), 26.0);
-        assert_eq!(display_font_size("1234567890123456789"), 21.0);
+        assert_eq!(display_font_size("123456789"), 48.0);
+        assert_eq!(display_font_size("123456789012"), 38.0);
+        assert_eq!(display_font_size("123456789012345"), 30.0);
+        assert_eq!(display_font_size("1234567890123456789"), 24.0);
+    }
+
+    #[test]
+    fn test_pow() {
+        let mut c = calc();
+        c.digit('2');
+        c.set_op(Op::Pow);
+        c.digit('8');
+        c.equals();
+        assert_eq!(c.display, "256");
+    }
+
+    #[test]
+    fn test_cbrt() {
+        let mut c = calc();
+        c.digit('2');
+        c.digit('7');
+        c.apply_unary(f64::cbrt);
+        assert_eq!(c.display, "3");
     }
 }
