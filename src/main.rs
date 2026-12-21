@@ -10,8 +10,8 @@ fn main() -> eframe::Result<()> {
 
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
-            .with_inner_size([430.0, 580.0])
-            .with_min_inner_size([380.0, 500.0]),
+            .with_inner_size([430.0, 500.0])
+            .with_min_inner_size([360.0, 440.0]),
         // 强制使用 wgpu（DirectX 12）渲染：OpenGL 在有虚拟显示驱动的机器上会白屏
         renderer: eframe::Renderer::Wgpu,
         ..Default::default()
@@ -701,7 +701,6 @@ impl eframe::App for CalculatorApp {
 
         egui::CentralPanel::default().show(ctx, |ui| {
             let p = current_palette(ui);
-            let bh = 52.0; // 按钮高度
 
             // 顶栏：历史面板开关
             ui.horizontal(|ui| {
@@ -721,11 +720,13 @@ impl eframe::App for CalculatorApp {
                 .inner_margin(egui::Margin::symmetric(12, 10))
                 .show(ui, |ui| {
                     ui.set_min_width(ui.available_width());
-                    // 待结算表达式的小字提示
+                    // 待结算表达式（右对齐、加大字号，对齐 Win11 观感）
                     if let Some(expr) = self.calc.pending_expr() {
-                        ui.label(egui::RichText::new(expr).small().color(p.text_weak));
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::TOP), |ui| {
+                            ui.label(egui::RichText::new(expr).size(17.0).color(p.text_weak));
+                        });
                     } else {
-                        ui.label(egui::RichText::new(" ").small());
+                        ui.label(egui::RichText::new(" ").size(17.0));
                     }
                     // 主显示行（右对齐；千位分隔；长数字自动缩字号；错误态红色）
                     let shown = group_digits(&self.calc.display);
@@ -742,7 +743,7 @@ impl eframe::App for CalculatorApp {
                 });
             ui.add_space(10.0);
 
-            self.show_keypad(ui, bh);
+            self.show_keypad(ui);
         });
     }
 }
@@ -751,9 +752,12 @@ impl CalculatorApp {
     /// 键区：5 列 × 5 行，对齐 Win11 标准型布局——
     /// 左列一元函数（x²/√/1/x）、中间 3 列数字、右列四则运算符；0 按钮双宽。
     /// 沿用逐行手排（egui Grid 不支持跨列，0 按钮会把整列撑宽）。
-    fn show_keypad(&mut self, ui: &mut egui::Ui, bh: f32) {
+    fn show_keypad(&mut self, ui: &mut egui::Ui) {
         let item_sp = ui.spacing().item_spacing.x;
         let bw = ((ui.available_width() - 4.0 * item_sp) / 5.0).max(40.0);
+        // 按钮高度自适应：填满键区剩余高度，消除底部空白
+        let gaps_y = 4.0 * ui.spacing().item_spacing.y;
+        let bh = ((ui.available_height() - gaps_y) / 5.0).clamp(40.0, 80.0);
 
         // 第 1 行：%  CE  C  ⌫  ÷
         ui.horizontal(|ui| {
