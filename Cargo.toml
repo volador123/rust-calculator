@@ -1,6 +1,6 @@
 [package]
 name = "rust-calculator"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 description = "一个用 Rust + egui 编写的简单 GUI 计算器"
 authors = ["mayi-machao"]
