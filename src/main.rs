@@ -22,6 +22,7 @@ fn main() -> eframe::Result<()> {
         viewport: egui::ViewportBuilder::default()
             .with_inner_size([430.0, 560.0])
             .with_min_inner_size([360.0, 470.0])
+            .with_transparent(true)
             .with_icon(make_icon()),
         // 强制使用 wgpu（DirectX 12）渲染：OpenGL 在有虚拟显示驱动的机器上会白屏
         renderer: eframe::Renderer::Wgpu,
@@ -46,7 +47,8 @@ struct Palette {
     text: egui::Color32,       // 主文字
     text_weak: egui::Color32,  // 次要文字（待结算表达式等）
     err_text: egui::Color32,   // 错误文字
-    window: egui::Color32,     // 窗口底色
+    #[allow(dead_code)]
+    window: egui::Color32,     // 窗口底色（透明模式下未用）
     panel: egui::Color32,      // 显示屏/侧栏等悬浮层底色
     stroke: egui::Color32,     // 分隔线/描边
     btn: egui::Color32,        // 数字按钮
@@ -110,6 +112,42 @@ fn current_palette(ui: &egui::Ui) -> Palette {
     palette(ui.ctx().theme() == egui::Theme::Dark)
 }
 
+/// Win11 亚克力（Acrylic）系统背景材质：把窗口客户区交给 DWM 合成，
+/// 旧系统调用失败或无效果时保持纯色回退，不影响其余功能
+#[cfg(windows)]
+fn apply_acrylic_backdrop(dark: bool) {
+    use windows_sys::Win32::Graphics::Dwm::{
+        DwmSetWindowAttribute, DWMWA_SYSTEMBACKDROP_TYPE, DWMWA_USE_IMMERSIVE_DARK_MODE,
+    };
+    use windows_sys::Win32::UI::WindowsAndMessaging::FindWindowW;
+
+    // 首次调用时窗口已由 eframe 创建，按标题定位
+    let mut title: Vec<u16> = "计算器".encode_utf16().collect();
+    title.push(0);
+    unsafe {
+        let hwnd = FindWindowW(std::ptr::null(), title.as_ptr());
+        if hwnd == 0 {
+            return;
+        }
+        // 38 = DWMWA_SYSTEMBACKDROP_TYPE，4 = DWMSBT_TRANSIENTWINDOW（亚克力）
+        let backdrop: i32 = 4;
+        DwmSetWindowAttribute(
+            hwnd,
+            DWMWA_SYSTEMBACKDROP_TYPE as u32,
+            &backdrop as *const i32 as *const core::ffi::c_void,
+            4,
+        );
+        // 20 = DWMWA_USE_IMMERSIVE_DARK_MODE：标题栏随深浅色
+        let dark_flag: i32 = dark as i32;
+        DwmSetWindowAttribute(
+            hwnd,
+            DWMWA_USE_IMMERSIVE_DARK_MODE as u32,
+            &dark_flag as *const i32 as *const core::ffi::c_void,
+            4,
+        );
+    }
+}
+
 /// 应用 Win11 Fluent 风格（深/浅两套）；主题切换时由 update() 重新调用
 fn apply_fluent_style(ctx: &egui::Context) {
     let p = palette(ctx.theme() == egui::Theme::Dark);
@@ -118,10 +156,11 @@ fn apply_fluent_style(ctx: &egui::Context) {
         let v = &mut style.visuals;
         v.override_text_color = Some(p.text);
         v.hyperlink_color = p.accent;
-        v.window_fill = p.window;
-        v.panel_fill = p.panel;
-        v.extreme_bg_color = p.panel;
-        v.faint_bg_color = p.window;
+        // 窗口与面板透明，透出系统亚克力背景；按钮仍用实色保证可读性
+        v.window_fill = egui::Color32::TRANSPARENT;
+        v.panel_fill = egui::Color32::TRANSPARENT;
+        v.extreme_bg_color = egui::Color32::TRANSPARENT;
+        v.faint_bg_color = egui::Color32::TRANSPARENT;
         v.window_stroke = egui::Stroke::new(1.0_f32, p.stroke);
         v.window_corner_radius = egui::CornerRadius::same(8);
         v.menu_corner_radius = egui::CornerRadius::same(8);
@@ -139,18 +178,18 @@ fn apply_fluent_style(ctx: &egui::Context) {
         v.widgets.inactive.bg_fill = p.btn;
         v.widgets.inactive.weak_bg_fill = p.btn;
         v.widgets.inactive.fg_stroke = egui::Stroke::new(1.0_f32, p.text);
-        v.widgets.inactive.corner_radius = egui::CornerRadius::same(10);
+        v.widgets.inactive.corner_radius = egui::CornerRadius::same(6);
         v.widgets.hovered.bg_fill = p.btn_hover;
         v.widgets.hovered.weak_bg_fill = p.btn_hover;
         v.widgets.hovered.fg_stroke = egui::Stroke::new(1.0_f32, p.text);
-        v.widgets.hovered.corner_radius = egui::CornerRadius::same(10);
+        v.widgets.hovered.corner_radius = egui::CornerRadius::same(6);
         v.widgets.active.bg_fill = p.btn_active;
         v.widgets.active.weak_bg_fill = p.btn_active;
         v.widgets.active.fg_stroke = egui::Stroke::new(1.0_f32, p.text);
-        v.widgets.active.corner_radius = egui::CornerRadius::same(10);
+        v.widgets.active.corner_radius = egui::CornerRadius::same(6);
     }
     style.spacing.button_padding = egui::vec2(10.0, 8.0);
-    style.spacing.item_spacing = egui::vec2(8.0, 8.0);
+    style.spacing.item_spacing = egui::vec2(6.0, 6.0);
     ctx.set_style(style);
 }
 
@@ -723,6 +762,9 @@ impl eframe::App for CalculatorApp {
         let dark = ctx.theme() == egui::Theme::Dark;
         if self.styled_dark != Some(dark) {
             apply_fluent_style(ctx);
+            // Win11 亚克力背景（浅色为云母感，深色为暗色亚克力）；随主题重设
+            #[cfg(windows)]
+            apply_acrylic_backdrop(dark);
             self.styled_dark = Some(dark);
         }
 
