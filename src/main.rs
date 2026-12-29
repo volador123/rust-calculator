@@ -156,11 +156,11 @@ fn apply_fluent_style(ctx: &egui::Context) {
         let v = &mut style.visuals;
         v.override_text_color = Some(p.text);
         v.hyperlink_color = p.accent;
-        // 窗口与面板薄纱：浅色主题用亮白薄纱（白透），深色主题用暗纱；亚克力磨砂从下层透出
+        // 窗口与面板薄纱：浅色主题用暖粉奶油调（Lamina 参考图色调，白透），深色主题用暗纱
         let tint = if ctx.theme() == egui::Theme::Dark {
             egui::Color32::from_rgba_unmultiplied(38, 34, 31, 190)
         } else {
-            egui::Color32::from_rgba_unmultiplied(252, 250, 248, 205)
+            egui::Color32::from_rgba_unmultiplied(249, 237, 232, 210)
         };
         v.window_fill = tint;
         v.panel_fill = tint;
