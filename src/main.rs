@@ -20,8 +20,8 @@ fn main() -> eframe::Result<()> {
     };
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
-            .with_inner_size([430.0, 560.0])
-            .with_min_inner_size([360.0, 470.0])
+            .with_inner_size([390.0, 560.0])
+            .with_min_inner_size([340.0, 470.0])
             .with_transparent(true)
             .with_icon(make_icon()),
         // 强制使用 wgpu（DirectX 12）渲染：OpenGL 在有虚拟显示驱动的机器上会白屏
@@ -129,20 +129,20 @@ fn apply_acrylic_backdrop(dark: bool) {
         if hwnd == 0 {
             return;
         }
+        // 20 = DWMWA_USE_IMMERSIVE_DARK_MODE：先定深浅色（决定亚克力明暗）
+        let dark_flag: i32 = dark as i32;
+        DwmSetWindowAttribute(
+            hwnd,
+            DWMWA_USE_IMMERSIVE_DARK_MODE as u32,
+            &dark_flag as *const i32 as *const core::ffi::c_void,
+            4,
+        );
         // 38 = DWMWA_SYSTEMBACKDROP_TYPE，4 = DWMSBT_TRANSIENTWINDOW（亚克力）
         let backdrop: i32 = 4;
         DwmSetWindowAttribute(
             hwnd,
             DWMWA_SYSTEMBACKDROP_TYPE as u32,
             &backdrop as *const i32 as *const core::ffi::c_void,
-            4,
-        );
-        // 20 = DWMWA_USE_IMMERSIVE_DARK_MODE：标题栏随深浅色
-        let dark_flag: i32 = dark as i32;
-        DwmSetWindowAttribute(
-            hwnd,
-            DWMWA_USE_IMMERSIVE_DARK_MODE as u32,
-            &dark_flag as *const i32 as *const core::ffi::c_void,
             4,
         );
     }
@@ -156,8 +156,12 @@ fn apply_fluent_style(ctx: &egui::Context) {
         let v = &mut style.visuals;
         v.override_text_color = Some(p.text);
         v.hyperlink_color = p.accent;
-        // 窗口与面板用半透明薄纱：既透出系统亚克力磨砂质感，又保证前景可读
-        let tint = egui::Color32::from_rgba_unmultiplied(p.window.r(), p.window.g(), p.window.b(), 185);
+        // 窗口与面板薄纱：浅色主题用亮白薄纱（白透），深色主题用暗纱；亚克力磨砂从下层透出
+        let tint = if ctx.theme() == egui::Theme::Dark {
+            egui::Color32::from_rgba_unmultiplied(38, 34, 31, 190)
+        } else {
+            egui::Color32::from_rgba_unmultiplied(252, 250, 248, 205)
+        };
         v.window_fill = tint;
         v.panel_fill = tint;
         v.extreme_bg_color = tint;
