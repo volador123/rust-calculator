@@ -1,6 +1,6 @@
 [package]
 name = "rust-calculator"
-version = "0.3.2"
+version = "0.3.3"
 edition = "2021"
 description = "一个用 Rust + egui 编写的简单 GUI 计算器"
 authors = ["mayi-machao"]
@@ -22,6 +22,8 @@ winresource = "0.1"
 
 [profile.release]
 # 优化体积与性能
+opt-level = "z"
 lto = true
 codegen-units = 1
 strip = true
+panic = "abort"
