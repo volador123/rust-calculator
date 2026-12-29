@@ -112,16 +112,33 @@ fn current_palette(ui: &egui::Ui) -> Palette {
     palette(ui.ctx().theme() == egui::Theme::Dark)
 }
 
-/// Win11 亚克力（Acrylic）系统背景材质：把窗口客户区交给 DWM 合成，
-/// 旧系统调用失败或无效果时保持纯色回退，不影响其余功能
+/// 真·毛玻璃：SetWindowCompositionAttribute + ACCENT_ENABLE_ACRYLICBLURBEHIND。
+/// 相比 Win11 DWM backdrop，色调完全自控且 Win10/11 均有效；调用失败自动回退纯色薄纱。
 #[cfg(windows)]
-fn apply_acrylic_backdrop(dark: bool) {
-    use windows_sys::Win32::Graphics::Dwm::{
-        DwmSetWindowAttribute, DWMWA_SYSTEMBACKDROP_TYPE, DWMWA_USE_IMMERSIVE_DARK_MODE,
-    };
+fn apply_frosted_glass(dark: bool) {
+    use windows_sys::Win32::Graphics::Dwm::{DwmSetWindowAttribute, DWMWA_USE_IMMERSIVE_DARK_MODE};
     use windows_sys::Win32::UI::WindowsAndMessaging::FindWindowW;
 
-    // 首次调用时窗口已由 eframe 创建，按标题定位
+    #[repr(C)]
+    struct AccentPolicy {
+        accent_state: i32,
+        accent_flags: i32,
+        gradient_color: u32,
+        animation_id: i32,
+    }
+    #[repr(C)]
+    struct CompositionAttributeData {
+        attribute: i32,
+        policy: *mut AccentPolicy,
+        size_of_data: usize,
+    }
+
+    // 未公开 API，windows-sys 未导出，手写声明
+    #[link(name = "user32")]
+    extern "system" {
+        fn SetWindowCompositionAttribute(hwnd: isize, data: *mut CompositionAttributeData) -> i32;
+    }
+
     let mut title: Vec<u16> = "计算器".encode_utf16().collect();
     title.push(0);
     unsafe {
@@ -129,7 +146,7 @@ fn apply_acrylic_backdrop(dark: bool) {
         if hwnd == 0 {
             return;
         }
-        // 20 = DWMWA_USE_IMMERSIVE_DARK_MODE：先定深浅色（决定亚克力明暗）
+        // 标题栏随深浅色
         let dark_flag: i32 = dark as i32;
         DwmSetWindowAttribute(
             hwnd,
@@ -137,14 +154,21 @@ fn apply_acrylic_backdrop(dark: bool) {
             &dark_flag as *const i32 as *const core::ffi::c_void,
             4,
         );
-        // 38 = DWMWA_SYSTEMBACKDROP_TYPE，4 = DWMSBT_TRANSIENTWINDOW（亚克力）
-        let backdrop: i32 = 4;
-        DwmSetWindowAttribute(
-            hwnd,
-            DWMWA_SYSTEMBACKDROP_TYPE as u32,
-            &backdrop as *const i32 as *const core::ffi::c_void,
-            4,
-        );
+        // ACCENT_ENABLE_ACRYLICBLURBEHIND = 4；gradient_color 为 ABGR
+        // 浅色：暖白 (252,246,243) alpha 0x8C；深色：(38,34,31) alpha 0xB4
+        let tint: u32 = if dark { 0xB4_1F_22_26 } else { 0x8C_F3_F6_FC };
+        let mut policy = AccentPolicy {
+            accent_state: 4,
+            accent_flags: 2,
+            gradient_color: tint,
+            animation_id: 0,
+        };
+        let mut data = CompositionAttributeData {
+            attribute: 19, // WCA_ACCENT_POLICY
+            policy: &mut policy,
+            size_of_data: core::mem::size_of::<AccentPolicy>(),
+        };
+        SetWindowCompositionAttribute(hwnd, &mut data);
     }
 }
 
@@ -156,11 +180,11 @@ fn apply_fluent_style(ctx: &egui::Context) {
         let v = &mut style.visuals;
         v.override_text_color = Some(p.text);
         v.hyperlink_color = p.accent;
-        // 窗口与面板薄纱：浅色主题用暖粉奶油调（Lamina 参考图色调，白透），深色主题用暗纱
+        // egui 层薄纱减薄：毛玻璃 tint 已提供主色调，这里只轻补助保证可读
         let tint = if ctx.theme() == egui::Theme::Dark {
-            egui::Color32::from_rgba_unmultiplied(38, 34, 31, 190)
+            egui::Color32::from_rgba_unmultiplied(38, 34, 31, 90)
         } else {
-            egui::Color32::from_rgba_unmultiplied(252, 246, 243, 212)
+            egui::Color32::from_rgba_unmultiplied(252, 246, 243, 100)
         };
         v.window_fill = tint;
         v.panel_fill = tint;
@@ -769,7 +793,7 @@ impl eframe::App for CalculatorApp {
             apply_fluent_style(ctx);
             // Win11 亚克力背景（浅色为云母感，深色为暗色亚克力）；随主题重设
             #[cfg(windows)]
-            apply_acrylic_backdrop(dark);
+            apply_frosted_glass(dark);
             self.styled_dark = Some(dark);
         }
 
