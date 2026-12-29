@@ -1,12 +1,14 @@
 [package]
 name = "rust-calculator"
-version = "0.2.2"
+version = "0.2.3"
 edition = "2021"
 description = "一个用 Rust + egui 编写的简单 GUI 计算器"
 authors = ["mayi-machao"]
 license = "MIT"
 
 [dependencies]
+# Win11 亚克力背景（DWM 背景材质）
+windows-sys = { version = "0.52", features = ["Win32_Foundation", "Win32_Graphics_Dwm", "Win32_UI_WindowsAndMessaging"] }
 # 启用 wgpu 渲染后端（DirectX 12），替代默认的 OpenGL：
 # 虚拟显示驱动（向日葵 OrayIdd 等）不支持硬件 OpenGL，会导致窗口白屏
 eframe = { version = "0.33", features = ["wgpu"] }
