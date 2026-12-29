@@ -8,7 +8,7 @@ license = "MIT"
 
 [dependencies]
 # Win11 亚克力背景（DWM 背景材质）
-windows-sys = { version = "0.52", features = ["Win32_Foundation", "Win32_Graphics_Dwm", "Win32_UI_WindowsAndMessaging"] }
+windows-sys = { version = "0.52", features = ["Win32_Foundation", "Win32_Graphics_Dwm", "Win32_UI_WindowsAndMessaging", "Win32_System_LibraryLoader"] }
 # 启用 wgpu 渲染后端（DirectX 12），替代默认的 OpenGL：
 # 虚拟显示驱动（向日葵 OrayIdd 等）不支持硬件 OpenGL，会导致窗口白屏
 eframe = { version = "0.33", features = ["wgpu"] }
