@@ -2540,11 +2540,12 @@ checksum = "19b30a45b0cd0bcca8037f3d0dc3421eaf95327a17cad11964fb8179b4fc4832"
 
 [[package]]
 name = "rust-calculator"
-version = "0.2.1"
+version = "0.2.3"
 dependencies = [
  "eframe",
  "env_logger",
  "log",
+ "windows-sys 0.52.0",
  "winresource",
 ]
 
