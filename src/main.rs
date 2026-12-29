@@ -156,11 +156,12 @@ fn apply_fluent_style(ctx: &egui::Context) {
         let v = &mut style.visuals;
         v.override_text_color = Some(p.text);
         v.hyperlink_color = p.accent;
-        // 窗口与面板透明，透出系统亚克力背景；按钮仍用实色保证可读性
-        v.window_fill = egui::Color32::TRANSPARENT;
-        v.panel_fill = egui::Color32::TRANSPARENT;
-        v.extreme_bg_color = egui::Color32::TRANSPARENT;
-        v.faint_bg_color = egui::Color32::TRANSPARENT;
+        // 窗口与面板用半透明薄纱：既透出系统亚克力磨砂质感，又保证前景可读
+        let tint = egui::Color32::from_rgba_unmultiplied(p.window.r(), p.window.g(), p.window.b(), 185);
+        v.window_fill = tint;
+        v.panel_fill = tint;
+        v.extreme_bg_color = tint;
+        v.faint_bg_color = tint;
         v.window_stroke = egui::Stroke::new(1.0_f32, p.stroke);
         v.window_corner_radius = egui::CornerRadius::same(8);
         v.menu_corner_radius = egui::CornerRadius::same(8);
