@@ -160,7 +160,7 @@ fn apply_fluent_style(ctx: &egui::Context) {
         let tint = if ctx.theme() == egui::Theme::Dark {
             egui::Color32::from_rgba_unmultiplied(38, 34, 31, 190)
         } else {
-            egui::Color32::from_rgba_unmultiplied(249, 237, 232, 210)
+            egui::Color32::from_rgba_unmultiplied(252, 246, 243, 212)
         };
         v.window_fill = tint;
         v.panel_fill = tint;
