@@ -114,7 +114,8 @@ fn current_palette(ui: &egui::Ui) -> Palette {
 /// Arke/Lamina 风格的环境光磨砂底：多角暖白渐变 + 桃色柔光斑。
 /// 纯 egui 自绘，效果 100% 可控、与桌面壁纸无关。
 fn paint_frosted_bg(ui: &mut egui::Ui, dark: bool) {
-    let rect = ctx_screen(ui);
+    // 外扩盖住面板默认边距，避免边缘色差
+    let rect = ui.max_rect().expand(12.0);
     let (tl, tr, bl, br) = if dark {
         (
             egui::Color32::from_rgb(0x30, 0x2B, 0x27),
@@ -172,10 +173,7 @@ fn paint_frosted_bg(ui: &mut egui::Ui, dark: bool) {
     }
 }
 
-/// 背景层的绘制范围：整个客户区
-fn ctx_screen(ui: &mut egui::Ui) -> egui::Rect {
-    ui.ctx().viewport_rect()
-}
+
 
 /// 应用 Win11 Fluent 风格（深/浅两套）；主题切换时由 update() 重新调用
 fn apply_fluent_style(ctx: &egui::Context) {
@@ -796,21 +794,14 @@ impl eframe::App for CalculatorApp {
 
         self.handle_keyboard(ctx);
 
-        // ---- 环境光磨砂背景（画在最底层，随深浅色切换）----
-        egui::Area::new(egui::Id::new("frosted_bg"))
-            .order(egui::Order::Background)
-            .fixed_pos(ctx.viewport_rect().min)
-            .show(ctx, |ui| {
-                ui.set_max_size(ctx.viewport_rect().size());
-                paint_frosted_bg(ui, dark);
-            });
-
         // ---- 历史侧栏（Ctrl+H 或按钮切换）----
         if self.show_history {
             self.show_history_panel(ctx);
         }
 
         egui::CentralPanel::default().show(ctx, |ui| {
+            // 环境光磨砂背景：面板图层内的第一条命令，必然垫底
+            paint_frosted_bg(ui, dark);
             let p = current_palette(ui);
 
             // 顶栏：历史面板开关
