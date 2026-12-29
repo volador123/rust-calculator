@@ -958,7 +958,10 @@ impl CalculatorApp {
 impl CalculatorApp {
     /// 历史侧栏：点选条目把结果回填为当前值
     fn show_history_panel(&mut self, ctx: &egui::Context) {
+        // 侧栏自绘实色暖白底：渐变只画在 CentralPanel 区域，透明填充会露出黑色清屏色
+        let p = palette(ctx.theme() == egui::Theme::Dark);
         egui::SidePanel::right("history_panel")
+            .frame(egui::Frame::NONE.fill(p.panel).inner_margin(egui::Margin::same(10)))
             .resizable(true)
             .default_width(190.0)
             .width_range(150.0..=260.0)
